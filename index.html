@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pulse Metrics — Analisador Low Ticket</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #131a26;
+      --border: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --green: #10b981;
+      --green-bg: rgba(16, 185, 129, 0.12);
+      --yellow: #f59e0b;
+      --yellow-bg: rgba(245, 158, 11, 0.12);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.12);
+      --accent: #3b82f6;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Poppins', sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 20px 16px 40px; }
+    .container { max-width: 720px; margin: 0 auto; }
+
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 16px; }
+    header h1 { font-size: 1.25rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .dot { width: 10px; height: 10px; background: var(--green); border-radius: 50%; display: inline-block; }
+    .currency-toggle { display: flex; gap: 6px; background: var(--card); padding: 4px; border-radius: 8px; border: 1px solid var(--border); }
+    .currency-toggle button { background: transparent; border: none; color: var(--muted); padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.8rem; }
+    .currency-toggle button.active { background: var(--accent); color: #fff; }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    .section-title { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 10px; font-weight: 600; }
+
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 6px; }
+    input { width: 100%; background: #0b0f17; border: 1px solid var(--border); color: var(--text); padding: 10px 12px; border-radius: 8px; font-size: 0.95rem; font-weight: 600; outline: none; transition: border 0.2s; }
+    input:focus { border-color: var(--accent); }
+
+    .btn-analyze { width: 100%; background: var(--green); color: #052e16; font-weight: 700; font-size: 1rem; padding: 14px; border: none; border-radius: 10px; cursor: pointer; transition: opacity 0.2s; margin-bottom: 24px; }
+    .btn-analyze:hover { opacity: 0.92; }
+
+    .results { display: none; flex-direction: column; gap: 16px; }
+    .results.visible { display: flex; }
+
+    .verdict-box { border-radius: 12px; padding: 18px; border: 1px solid; }
+    .verdict-green { background: var(--green-bg); border-color: var(--green); }
+    .verdict-yellow { background: var(--yellow-bg); border-color: var(--yellow); }
+    .verdict-red { background: var(--red-bg); border-color: var(--red); }
+    .verdict-title { font-size: 1.05rem; font-weight: 700; margin-bottom: 6px; }
+    .verdict-desc { font-size: 0.9rem; line-height: 1.5; color: #e2e8f0; }
+
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+    .kpi { background: var(--card); border: 1px solid var(--border); padding: 12px; border-radius: 10px; }
+    .kpi span { font-size: 0.75rem; color: var(--muted); display: block; }
+    .kpi strong { font-size: 1.1rem; font-weight: 700; margin-top: 2px; display: block; }
+
+    .funnel-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+    .funnel-item { background: var(--card); border: 1px solid var(--border); padding: 12px 14px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .funnel-item .info strong { font-size: 0.88rem; display: block; }
+    .funnel-item .info small { font-size: 0.78rem; color: var(--muted); }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
+    .b-ok { background: var(--green-bg); color: var(--green); }
+    .b-warn { background: var(--yellow-bg); color: var(--yellow); }
+    .b-bad { background: var(--red-bg); color: var(--red); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1><span class="dot"></span> Pulse Analisador Low Ticket</h1>
+      <div class="currency-toggle">
+        <button id="btnBRL" class="active" onclick="setCurrency('R$')">BRL (R$)</button>
+        <button id="btnUSD" onclick="setCurrency('US$')">USD ($)</button>
+      </div>
+    </header>
+
+    <div class="section-title">1. Financeiro do Produto</div>
+    <div class="grid">
+      <div class="card">
+        <label>Comissão Líquida (<span class="curr">R$</span>)</label>
+        <input type="number" id="commission" step="0.01" placeholder="Ex: 15.70" value="15.70">
+      </div>
+      <div class="card">
+        <label>Valor Gasto (<span class="curr">R$</span>)</label>
+        <input type="number" id="spend" step="0.01" placeholder="Ex: 14.50">
+      </div>
+    </div>
+
+    <div class="section-title">2. Métricas do Anúncio (Meta Ads)</div>
+    <div class="grid">
+      <div class="card">
+        <label>Impressões</label>
+        <input type="number" id="impressions" placeholder="Ex: 1200">
+      </div>
+      <div class="card">
+        <label>CPM (<span class="curr">R$</span>)</label>
+        <input type="number" id="cpm" step="0.01" placeholder="Ex: 14.65">
+      </div>
+      <div class="card">
+        <label>Cliques no Link</label>
+        <input type="number" id="clicks" placeholder="Ex: 32">
+      </div>
+      <div class="card">
+        <label>CTR de Link (%)</label>
+        <input type="number" id="ctr" step="0.01" placeholder="Ex: 2.85">
+      </div>
+    </div>
+
+    <div class="section-title">3. Métricas da Página e Checkout</div>
+    <div class="grid">
+      <div class="card">
+        <label>Visualizações de Página</label>
+        <input type="number" id="lpv" placeholder="Ex: 28">
+      </div>
+      <div class="card">
+        <label>Checkouts Iniciados</label>
+        <input type="number" id="ic" placeholder="Ex: 7">
+      </div>
+      <div class="card">
+        <label>Vendas (Compras)</label>
+        <input type="number" id="purchases" placeholder="Ex: 1">
+      </div>
+    </div>
+
+    <button class="btn-analyze" onclick="analyze()">Analisar Campanha Agora</button>
+
+    <div id="results" class="results">
+      <div id="verdictBox" class="verdict-box">
+        <div id="verdictTitle" class="verdict-title"></div>
+        <div id="verdictDesc" class="verdict-desc"></div>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi"><span>CPC Médio</span><strong id="outCpc">-</strong></div>
+        <div class="kpi"><span>Custo / Checkout</span><strong id="outCpic">-</strong></div>
+        <div class="kpi"><span>CPA Atual</span><strong id="outCpa">-</strong></div>
+        <div class="kpi"><span>Lucro / Prejuízo</span><strong id="outProfit">-</strong></div>
+      </div>
+
+      <div class="section-title">Diagnóstico por Etapa do Funil</div>
+      <ul class="funnel-list" id="funnelList"></ul>
+    </div>
+  </div>
+
+  <script>
+    let currency = 'R$';
+
+    function setCurrency(curr) {
+      currency = curr;
+      document.querySelectorAll('.curr').forEach(el => el.textContent = curr);
+      document.getElementById('btnBRL').classList.toggle('active', curr === 'R$');
+      document.getElementById('btnUSD').classList.toggle('active', curr === 'US$');
+    }
+
+    function fmt(val) {
+      return `${currency} ${val.toFixed(2).replace('.', ',')}`;
+    }
+
+    function analyze() {
+      const comm = parseFloat(document.getElementById('commission').value) || 0;
+      const spend = parseFloat(document.getElementById('spend').value) || 0;
+      const imp = parseFloat(document.getElementById('impressions').value) || 0;
+      const cpm = parseFloat(document.getElementById('cpm').value) || 0;
+      const clicks = parseFloat(document.getElementById('clicks').value) || 0;
+      const ctr = parseFloat(document.getElementById('ctr').value) || 0;
+      const lpv = parseFloat(document.getElementById('lpv').value) || 0;
+      const ic = parseFloat(document.getElementById('ic').value) || 0;
+      const sales = parseFloat(document.getElementById('purchases').value) || 0;
+
+      if (comm <= 0 || spend <= 0) {
+        alert('Preencha pelo menos a Comissão Líquida e o Valor Gasto.');
+        return;
+      }
+
+      const cpc = clicks > 0 ? spend / clicks : 0;
+      const cpic = ic > 0 ? spend / ic : 0;
+      const cpa = sales > 0 ? spend / sales : 0;
+      const revenue = sales * comm;
+      const profit = revenue - spend;
+
+      const loadRate = clicks > 0 ? (lpv / clicks) * 100 : 0;
+      const pageConv = lpv > 0 ? (ic / lpv) * 100 : 0;
+      const checkoutConv = ic > 0 ? (sales / ic) * 100 : 0;
+
+      document.getElementById('outCpc').textContent = clicks > 0 ? fmt(cpc) : '-';
+      document.getElementById('outCpic').textContent = ic > 0 ? fmt(cpic) : '-';
+      document.getElementById('outCpa').textContent = sales > 0 ? fmt(cpa) : 'Sem vendas';
+      document.getElementById('outProfit').textContent = fmt(profit);
+      document.getElementById('outProfit').style.color = profit >= 0 ? 'var(--green)' : 'var(--red)';
+
+      // Veredito Principal
+      const vBox = document.getElementById('verdictBox');
+      const vTitle = document.getElementById('verdictTitle');
+      const vDesc = document.getElementById('verdictDesc');
+      vBox.className = 'verdict-box';
+
+      if (sales > 0 && cpa <= comm * 0.75) {
+        vBox.classList.add('verdict-green');
+        vTitle.textContent = '🟢 ESCALAR COM CAUTELA (Campanha Validada)';
+        vDesc.textContent = `Seu CPA (${fmt(cpa)}) está bem abaixo da sua comissão (${fmt(comm)}), gerando lucro líquido de ${fmt(profit)}. Mantenha rodando sem mexer no criativo e aumente o orçamento em no máximo 20% a cada 48h.`;
+      } else if (sales > 0 && cpa <= comm) {
+        vBox.classList.add('verdict-yellow');
+        vTitle.textContent = '🟡 EMPATE / MARGEM APERTADA (Otimizar)';
+        vDesc.textContent = `Você está vendendo dentro do teto (${fmt(cpa)}), mas com margem curta. Não escale o orçamento ainda: foque em melhorar a conversão do checkout ou adicionar um Order Bump para aumentar o lucro por venda.`;
+      } else if (spend >= comm * 1.1 && sales === 0) {
+        vBox.classList.add('verdict-red');
+        vTitle.textContent = '🔴 PAUSAR AGORA (Atingiu o Teto de Corte)';
+        vDesc.textContent = `Você já gastou ${fmt(spend)} (mais que 1x a sua comissão de ${fmt(comm)}) e não saiu venda. Pause este conjunto para proteger seu caixa e corrija o gargalo apontado abaixo antes de religar.`;
+      } else if (imp < 1000 && spend < comm * 0.8) {
+        vBox.classList.add('verdict-yellow');
+        vTitle.textContent = '🟡 AGUARDAR DADOS (Não Mexa Ainda)';
+        vDesc.textContent = `Amostra ainda pequena (${fmt(spend)} gastos). Deixe rodar até atingir pelo menos ${fmt(comm)} gastos ou 1.000 impressões antes de tomar qualquer decisão, desde que o CTR não esteja abaixo de 1%.`;
+      } else {
+        vBox.classList.add('verdict-yellow');
+        vTitle.textContent = '🟡 ATENÇÃO AO PONTO DE CORTE';
+        vDesc.textContent = `Você está próximo do teto de corte (${fmt(comm)}). Se bater esse valor sem sair venda, pause imediatamente e revise o gargalo principal abaixo.`;
+      }
+
+      // Diagnóstico por etapa
+      const items = [];
+
+      // 1. Criativo (CTR)
+      if (ctr >= 2) {
+        items.push({ title: `Criativo (CTR ${ctr.toFixed(2)}%)`, desc: 'Excelente atração. A imagem/vídeo está parando o dedo no feed.', badge: 'Ótimo', cls: 'b-ok' });
+      } else if (ctr >= 1) {
+        items.push({ title: `Criativo (CTR ${ctr.toFixed(2)}%)`, desc: 'Aceitável, mas há espaço para testar uma headline mais direta.', badge: 'Regular', cls: 'b-warn' });
+      } else {
+        items.push({ title: `Criativo (CTR ${ctr.toFixed(2)}%)`, desc: 'Gargalo no anúncio: CTR abaixo de 1% encarece o clique. Troque o criativo.', badge: 'Trocar', cls: 'b-bad' });
+      }
+
+      // 2. Carregamento (Cliques -> LPV)
+      if (clicks > 0) {
+        if (loadRate >= 80) {
+          items.push({ title: `Velocidade da Página (${loadRate.toFixed(0)}% carregaram)`, desc: `${lpv} de ${clicks} cliques abriram a página. Carregamento rápido.`, badge: 'Rápida', cls: 'b-ok' });
+        } else {
+          items.push({ title: `Velocidade da Página (${loadRate.toFixed(0)}% carregaram)`, desc: 'Perda alta entre clique e abertura. Verifique o peso das imagens no mobile.', badge: 'Lenta', cls: 'b-bad' });
+        }
+      }
+
+      // 3. Página de Vendas (LPV -> IC)
+      if (lpv >= 15) {
+        if (pageConv >= 20) {
+          items.push({ title: `Conversão da Página (${pageConv.toFixed(0)}% foram ao checkout)`, desc: 'A dobra principal e o botão de CTA estão convencendo bem.', badge: 'Forte', cls: 'b-ok' });
+        } else if (pageConv >= 10) {
+          items.push({ title: `Conversão da Página (${pageConv.toFixed(0)}% foram ao checkout)`, desc: 'Conversão mediana. Deixe o botão de compra mais visível logo no topo.', badge: 'Melhorar', cls: 'b-warn' });
+        } else {
+          items.push({ title: `Conversão da Página (${pageConv.toFixed(0)}% foram ao checkout)`, desc: 'Gargalo na página: muita visita e pouco clique no CTA. Revise a promessa e o link do botão.', badge: 'Gargalo', cls: 'b-bad' });
+        }
+      } else {
+        items.push({ title: `Conversão da Página (${lpv} visitas)`, desc: 'Aguarde pelo menos 20 a 25 visitas para julgar a taxa de clique no botão.', badge: 'Aguardando', cls: 'b-warn' });
+      }
+
+      // 4. Checkout (IC -> Venda)
+      if (ic >= 4) {
+        if (checkoutConv >= 25) {
+          items.push({ title: `Conversão do Checkout (${checkoutConv.toFixed(0)}% pagaram)`, desc: 'Excelente fechamento na Kiwify/Hotmart.', badge: 'Ótimo', cls: 'b-ok' });
+        } else {
+          items.push({ title: `Conversão do Checkout (${checkoutConv.toFixed(0)}% pagaram)`, desc: 'Gente abrindo checkout sem pagar. Cheque métodos de pagamento locais (Latam) e prova social.', badge: 'Atrito', cls: 'b-bad' });
+        }
+      } else {
+        items.push({ title: `Conversão do Checkout (${ic} checkouts)`, desc: 'Aguarde pelo menos 4 a 5 checkouts iniciados para avaliar o fechamento.', badge: 'Aguardando', cls: 'b-warn' });
+      }
+
+      const list = document.getElementById('funnelList');
+      list.innerHTML = items.map(i => `
+        <li class="funnel-item">
+          <div class="info"><strong>${i.title}</strong><small>${i.desc}</small></div>
+          <span class="badge ${i.cls}">${i.badge}</span>
+        </li>
+      `).join('');
+
+      document.getElementById('results').classList.add('visible');
+    }
+  </script>
+</body>
+</html>
